@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anix - Social Network</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #000000; --surface: #15181c; --primary: #1DA1F2; --text: #ffffff; --border: #2f3336;
+        }
+        [data-theme="anime"] {
+            --bg: #1a1a2e; --surface: #16213e; --primary: #e94560; --border: #4e4e6a;
+            background-image: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://images6.alphacoders.com/605/605592.png');
+            background-size: cover; background-attachment: fixed;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg); color: var(--text); overflow-x: hidden; transition: 0.3s; }
+
+        /* LOGIN SCREEN */
+        #login-screen {
+            position: fixed; inset: 0; background: var(--bg); z-index: 1000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .login-box { background: var(--surface); padding: 30px; border-radius: 15px; width: 90%; max-width: 400px; text-align: center; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid var(--border); background: #000; color: white; }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 25px; border-radius: 25px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        /* MAIN LAYOUT */
+        .app { display: none; max-width: 1200px; margin: 0 auto; min-height: 100vh; }
+        nav { width: 250px; padding: 20px; border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; }
+        main { flex: 1; border-right: 1px solid var(--border); max-width: 600px; }
+        .section { display: none; padding: 15px; }
+        .active-section { display: block; }
+
+        /* POSTS */
+        .post { padding: 15px; border-bottom: 1px solid var(--border); }
+        .post-media { width: 100%; border-radius: 15px; margin-top: 10px; max-height: 400px; object-fit: cover; }
+        .avatar { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; }
+
+        /* CHAT */
+        .chat-container { height: 70vh; display: flex; flex-direction: column; }
+        .messages { flex: 1; overflow-y: auto; padding: 10px; }
+        .msg { margin: 5px; padding: 10px; border-radius: 15px; max-width: 80%; }
+        .msg.me { background: var(--primary); align-self: flex-end; margin-left: auto; }
+        .msg.bot { background: #444; border: 1px solid var(--primary); }
+
+        /* ADMIN SHIELD */
+        .admin-badge { background: gold; color: black; font-size: 0.7rem; padding: 2px 5px; border-radius: 5px; margin-left: 5px; }
+
+        /* MOBILE NAV */
+        .mobile-nav { display: none; position: fixed; bottom: 0; width: 100%; background: var(--bg); border-top: 1px solid var(--border); justify-content: space-around; padding: 15px; }
+
+        @media (max-width: 768px) {
+            nav { display: none; }
+            .mobile-nav { display: flex; }
+        }
+    </style>
+</head>
+<body data-theme="classic">
+
+    <!-- ECRAN DE CONNEXION -->
+    <div id="login-screen">
+        <div class="login-box">
+            <h1 style="color:var(--primary); margin-bottom: 20px;">ANIX</h1>
+            <input type="text" id="login-user" placeholder="Nom d'utilisateur">
+            <input type="password" id="login-pass" placeholder="Mot de passe">
+            <button class="btn" onclick="handleLogin()">Se connecter</button>
+            <p id="login-error" style="color:red; margin-top:10px; display:none;">Identifiants incorrects</p>
+        </div>
+    </div>
+
+    <div class="app" id="main-app">
+        <!-- SIDEBAR PC -->
+        <nav>
+            <h2 style="color:var(--primary)">ANIX</h2><br>
+            <div onclick="showSec('home')" style="cursor:pointer; padding:10px;"><i class="fas fa-home"></i> <span class="ln-home">Accueil</span></div>
+            <div onclick="showSec('chat')" style="cursor:pointer; padding:10px;"><i class="fas fa-comment"></i> Chat & AI</div>
+            <div onclick="showSec('profile')" style="cursor:pointer; padding:10px;"><i class="fas fa-user"></i> <span class="ln-profile">Profil</span></div>
+            <div onclick="showSec('settings')" style="cursor:pointer; padding:10px;"><i class="fas fa-cog"></i> Paramètres</div>
+            <div id="admin-menu" style="display:none; color:gold; margin-top:20px; padding:10px; border:1px solid gold;">
+                <i class="fas fa-shield-alt"></i> Panel Admin
+            </div>
+        </nav>
+
+        <main>
+            <!-- ACCUEIL -->
+            <section id="sec-home" class="section active-section">
+                <div style="padding:15px; border-bottom:1px solid var(--border);">
+                    <textarea id="postText" placeholder="Quoi de neuf ?" style="width:100%; background:transparent; color:white; border:none; outline:none; font-size:1.2rem;"></textarea>
+                    <input type="file" id="postFile" accept="image/*,video/*" style="margin-top:10px;">
+                    <button class="btn" onclick="addPost()" style="width:auto; float:right;">Post</button>
+                    <div style="clear:both"></div>
+                </div>
+                <div id="feed"></div>
+            </section>
+
+            <!-- CHAT & AI -->
+            <section id="sec-chat" class="section">
+                <div class="chat-container">
+                    <div class="messages" id="chatBox">
+                        <div class="msg bot"><b>Anix AI:</b> Salut ! Je suis ton assistant Anime. Pose-moi une question !</div>
+                    </div>
+                    <div style="display:flex; gap:5px; padding:10px;">
+                        <input type="text" id="chatInput" placeholder="Message...">
+                        <button class="btn" onclick="sendChatMessage()" style="width:auto;">></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PROFILE -->
+            <section id="sec-profile" class="section">
+                <div style="text-align:center;">
+                    <img id="p-avatar" class="avatar" style="width:100px; height:100px;">
+                    <h2 id="p-name"></h2>
+                    <p id="p-role" style="color:var(--primary)"></p>
+                </div>
+            </section>
+
+            <!-- SETTINGS -->
+            <section id="sec-settings" class="section">
+                <h3>Paramètres</h3><br>
+                <label>Langue</label>
+                <select onchange="updateLang(this.value)">
+                    <option value="fr">Français</option>
+                    <option value="en">English</option>
+                </select>
+                <label>Thème</label>
+                <select onchange="document.body.setAttribute('data-theme', this.value)">
+                    <option value="classic">Classic Dark</option>
+                    <option value="anime">Anime Edition</option>
+                </select>
+                <button class="btn" onclick="location.reload()" style="margin-top:20px; background:red;">Déconnexion</button>
+            </section>
+        </main>
+    </div>
+
+    <!-- MOBILE NAV -->
+    <div class="mobile-nav">
+        <i class="fas fa-home" onclick="showSec('home')"></i>
+        <i class="fas fa-comment" onclick="showSec('chat')"></i>
+        <i class="fas fa-user" onclick="showSec('profile')"></i>
+        <i class="fas fa-cog" onclick="showSec('settings')"></i>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const USERS = {
+            "kuny137": {pass: "KNKN137$", role: "admin", color: "gold"},
+            "jules02": {pass: "02seluj", role: "user"},
+            "prodige01": {pass: "egidorp01", role: "user"},
+            "ilka03": {pass: "03akli", role: "user"}
+        };
+
+        let currentUser = null;
+
+        // --- AUTHENTIFICATION ---
+        function handleLogin() {
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+
+            if(USERS[u] && USERS[u].pass === p) {
+                currentUser = { name: u, ...USERS[u] };
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-app').style.display = 'flex';
+                initApp();
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+            }
+        }
+
+        function initApp() {
+            document.getElementById('p-name').innerText = currentUser.name;
+            document.getElementById('p-role').innerText = currentUser.role.toUpperCase();
+            document.getElementById('p-avatar').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentUser.name}`;
+            if(currentUser.role === 'admin') document.getElementById('admin-menu').style.display = 'block';
+        }
+
+        // --- NAVIGATION ---
+        function showSec(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active-section'));
+            document.getElementById('sec-'+id).classList.add('active-section');
+        }
+
+        // --- POSTS ---
+        function addPost() {
+            const txt = document.getElementById('postText').value;
+            const file = document.getElementById('postFile').files[0];
+            if(!txt && !file) return;
+
+            const feed = document.getElementById('feed');
+            const post = document.createElement('div');
+            post.className = 'post';
+            
+            let media = "";
+            if(file) {
+                const url = URL.createObjectURL(file);
+                media = file.type.includes('video') ? `<video src="${url}" controls class="post-media"></video>` : `<img src="${url}" class="post-media">`;
+            }
+
+            post.innerHTML = `
+                <div style="display:flex; gap:10px;">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${currentUser.name}" class="avatar">
+                    <div style="flex:1">
+                        <b>${currentUser.name}</b> ${currentUser.role === 'admin' ? '<span class="admin-badge">ADMIN</span>' : ''}
+                        <p>${txt}</p>
+                        ${media}
+                    </div>
+                </div>
+            `;
+            feed.prepend(post);
+            document.getElementById('postText').value = "";
+        }
+
+        // --- CHAT & AI ---
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const val = input.value.trim().toLowerCase();
+            if(!val) return;
+
+            appendMsg("me", currentUser.name, input.value);
+            
+            // Intelligence Artificielle Simple
+            setTimeout(() => {
+                let reply = "Je ne comprends pas, je suis encore en apprentissage !";
+                if(val.includes("salut")) reply = "Salut ! Prêt à regarder un anime ?";
+                if(val.includes("admin")) reply = "L'administrateur est kuny137.";
+                if(val.includes("meteo")) reply = "Il fait toujours beau dans le monde des animes !";
+                
+                appendMsg("bot", "Anix AI", reply);
+            }, 800);
+
+            input.value = "";
+        }
+
+        function appendMsg(type, user, text) {
+            const box = document.getElementById('chatBox');
+            box.innerHTML += `<div class="msg ${type}"><b>${user}:</b> ${text}</div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // --- LANGUES ---
+        function updateLang(l) {
+            const texts = {
+                fr: {home: "Accueil", profile: "Profil"},
+                en: {home: "Home", profile: "Profile"}
+            };
+            document.querySelector('.ln-home').innerText = texts[l].home;
+            document.querySelector('.ln-profile').innerText = texts[l].profile;
+        }
+    </script>
+</body>
+</html>
